@@ -91,6 +91,12 @@ fn col_start(header: &str, key: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
+/// 是不是表头行：winget 的输出会跟着系统语言走（英文 Name/Version/Source、中文 名称/版本/源）
+fn is_header(line: &str) -> bool {
+    (line.contains("Name") && line.contains("Version") && line.contains("Source"))
+        || (line.contains("名称") && line.contains("版本") && line.contains("源"))
+}
+
 /// 把 winget list 的整段文本解析成行
 pub fn parse(text: &str) -> Vec<WingetRow> {
     let mut lines = text.lines();
@@ -98,19 +104,25 @@ pub fn parse(text: &str) -> Vec<WingetRow> {
     // 找表头（本地化时表头可能不是英文，那就找包含 Version + Source 的一行）
     let header = loop {
         match lines.next() {
-            Some(l) if l.contains("Name") && l.contains("Version") && l.contains("Source") => {
-                break l
-            }
+            Some(l) if is_header(l) => break l,
             Some(_) => continue,
             None => return Vec::new(),
         }
     };
 
+    // 中文版表头：名称 / ID / 版本 / 可用 / 源（winget 1.29.380 起跟随系统语言）
+    let zh = header.contains("名称");
+    let id_key = if header.contains("ID") { "ID" } else { "Id" };
+    let (ver_key, avail_key, src_key) = if zh {
+        ("版本", "可用", "源")
+    } else {
+        ("Version", "Available", "Source")
+    };
     let bounds = [
-        col_start(header, "Id"),
-        col_start(header, "Version"),
-        col_start(header, "Available"),
-        col_start(header, "Source"),
+        col_start(header, id_key),
+        col_start(header, ver_key),
+        col_start(header, avail_key),
+        col_start(header, src_key),
     ];
     if bounds.iter().any(|&b| b == usize::MAX) {
         return Vec::new();
@@ -277,5 +289,43 @@ mod tests {
         assert!(rows[2].available.is_empty());
         assert_eq!(rows[3].name, "说吧!");
         assert_eq!(rows[3].version, "2.2.10");
+    }
+
+    #[test]
+    fn parses_chinese_header() {
+        // winget 1.29.380 起的中文输出（本机实测）：名称 / ID / 版本 / 可用 / 源
+        let header = format!(
+            "{}{}{}{}{}",
+            fit("名称", 63),
+            fit("ID", 88),
+            fit("版本", 19),
+            fit("可用", 16),
+            "源"
+        );
+        let sample = format!(
+            "{}\n{}\n{}\n{}\n{}\n",
+            header,
+            "-".repeat(192),
+            mk_row("App Installer", "Microsoft.AppInstaller", "1.29.379.0", "1.29.380.0", "winget"),
+            mk_row("Argus", "Ray-lea.Argus", "0.9.2", "", "winget"),
+            mk_row(
+                "群聊月报机(完整版) 1.1.6",
+                "ARP\\User\\X64\\{8F3C2A71-4D5B-4E9A-9C21-7B6E0D4A5F13}_is1",
+                "1.1.6",
+                "",
+                ""
+            ),
+        );
+
+        let rows = parse(&sample);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].name, "App Installer");
+        assert_eq!(rows[0].id, "Microsoft.AppInstaller");
+        assert_eq!(rows[0].version, "1.29.379.0");
+        assert_eq!(rows[0].available, "1.29.380.0");
+        assert_eq!(rows[0].source, "winget");
+        assert_eq!(rows[1].available, "");
+        assert_eq!(rows[2].name, "群聊月报机(完整版) 1.1.6");
+        assert_eq!(rows[2].version, "1.1.6");
     }
 }

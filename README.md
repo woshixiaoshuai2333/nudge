@@ -9,7 +9,7 @@
 
 ## 下载安装
 
-到 [Releases](https://github.com/woshixiaoshuai2333/nudge/releases) 下载 `Nudge_0.3.0_x64-setup.exe`（装完就是中文「催更」），双击安装即可（Windows 10/11 x64）。
+到 [Releases](https://github.com/woshixiaoshuai2333/nudge/releases) 下载 `Nudge_0.3.1_x64-setup.exe`（装完就是中文「催更」），双击安装即可（Windows 10/11 x64）。
 
 - 数据与配置都在 `D:\催更\`（`sources.json` / `settings.json` / `ignore.json` / `downloads\`），卸载不会删它；
 - 装完第一件事：去「设置 → 定时检查更新」打开开关（会弹一次 UAC），之后它自己会定时悄悄检查；
