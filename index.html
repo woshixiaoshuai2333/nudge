@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>催更 · Nudge</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <div class="a-win" id="aWin" data-state="checking">
+      <!-- ======================= 标题栏 ======================= -->
+      <div class="a-title" data-tauri-drag-region>
+        <img class="a-icon" src="/icon.png" alt="" draggable="false" />
+        <span class="a-title-text" data-tauri-drag-region
+          >催更 <span class="a-title-en">· Nudge</span></span
+        >
+        <div class="a-cap">
+          <button class="capbtn" id="btnWinMin" title="最小化" aria-label="最小化">—</button>
+          <button class="capbtn" id="btnWinMax" title="最大化" aria-label="最大化">▢</button>
+          <button class="capbtn close" id="btnWinClose" title="关闭" aria-label="关闭">✕</button>
+        </div>
+      </div>
+
+      <div class="a-body">
+        <!-- ======================= 左侧导航 ======================= -->
+        <aside class="a-nav">
+          <button class="a-navitem on" data-nav="update">⟳　更新</button>
+          <button class="a-navitem" data-nav="apps">▦　软件</button>
+          <button class="a-navitem" data-nav="sources">◫　来源</button>
+          <button class="a-navitem" data-nav="settings">⚙　设置</button>
+        </aside>
+
+        <main class="a-main">
+          <!-- ==================== 页面：更新 ==================== -->
+          <div class="a-page on" data-page="update">
+            <div class="a-head">
+              <h3>更新</h3>
+              <div class="rt">
+                <span id="aLast">还没检查过</span>
+                <button class="a-btn accent" id="btnCheck">检查更新</button>
+              </div>
+            </div>
+
+            <!-- 检查失败 InfoBar -->
+            <div class="a-infobar" id="barErr">
+              <span class="ib-ic">!</span>
+              <div class="ib-main">
+                <b>检查更新失败</b>
+                <span class="muted" id="errSummary"></span>
+                <div class="ib-detail" id="errDetail"></div>
+              </div>
+              <div class="ib-btns">
+                <button class="a-btn" id="btnErrDetail">详情</button>
+                <button class="a-btn accent" id="btnErrRetry">重试</button>
+              </div>
+            </div>
+
+            <!-- 检查中进度 -->
+            <div class="a-prog" id="progBar">
+              <div class="pg"><i></i></div>
+              <span id="progText">正在扫描本机软件 · 再查盲区来源…</span>
+            </div>
+
+            <!-- stats -->
+            <div class="a-cards">
+              <div class="a-card"><b id="nWinget">0</b><span>winget 可更新</span></div>
+              <div class="a-card"><b id="nBlind">0</b><span>winget 管不到的盲区</span></div>
+              <div class="a-card hot"><b id="nNew">0</b><span>盲区有新版本</span></div>
+              <div class="a-card"><b id="nTodo">0</b><span>待补来源</span></div>
+            </div>
+
+            <div class="a-pivot" id="pivot">
+              <span class="on" data-p="all">全部</span>
+              <span data-p="winget">winget 可更新 <i id="pWinget">0</i></span>
+              <span data-p="blind">盲区 <i id="pBlind">0</i></span>
+              <span data-p="todo">待补来源 <i id="pTodo">0</i></span>
+            </div>
+
+            <div id="listWrap" data-tab="all">
+              <!-- winget group -->
+              <div class="group" data-grp="winget">
+                <div class="a-sec">
+                  <span>winget 管的 · <span id="wcount">0</span> 项可一键升级</span>
+                  <span class="acts">
+                    <label><input type="checkbox" id="ckAll" /> 全选</label>
+                    <button class="a-btn" id="btnUpSel">升级选中 (0)</button>
+                  </span>
+                </div>
+                <div id="wrows"></div>
+              </div>
+
+              <!-- blind group -->
+              <div class="group" data-grp="blind">
+                <div class="a-sec">
+                  <span id="blindTitle">winget 管不到的 · 0 个盲区</span>
+                  <span class="acts"><button class="a-btn" id="btnGuide">怎么转 winget？</button><button class="a-btn" id="btnAdd">＋ 补一个来源</button></span>
+                </div>
+                <div id="brows"></div>
+              </div>
+
+              <!-- todo group（待补来源） -->
+              <div class="group" data-grp="todo">
+                <div class="a-sec">
+                  <span id="todoTitle">待补来源 · winget 和 sources.json 都没管到的</span>
+                </div>
+                <div id="trows"></div>
+              </div>
+            </div>
+
+            <!-- all-clear empty state -->
+            <div class="a-empty">
+              <div class="ckc">✓</div>
+              <h4>都是最新版本</h4>
+              <p id="emptyText"></p>
+              <button class="a-btn accent" id="btnRecheck">再查一遍</button>
+            </div>
+          </div>
+
+          <!-- ==================== 页面：软件（已装软件一览） ==================== -->
+          <div class="a-page" data-page="apps">
+            <div class="a-head">
+              <h3>已装软件</h3>
+              <div class="rt">
+                <span id="appMeta"></span>
+                <input class="a-input" id="appSearch" placeholder="搜软件名 / 厂商…" />
+              </div>
+            </div>
+            <p class="a-sub">
+              本机注册表里扫到的全部软件和版本（winget 管的 + 自己装的都在）。更新到最新版只是从「更新」里消失，不会从这儿消失。
+            </p>
+            <div class="apps-head"><span>软件</span><span>版本</span><span>归属</span><span>安装位置</span></div>
+            <div id="approws"></div>
+          </div>
+
+          <!-- ==================== 页面：来源 ==================== -->
+          <div class="a-page" data-page="sources">
+            <div class="a-head">
+              <h3>来源</h3>
+              <div class="rt">
+                <span id="srcMeta">sources.json</span>
+                <input type="file" id="srcFile" accept=".json,application/json" hidden />
+                <button class="a-btn" id="btnImport">导入</button>
+                <button class="a-btn" id="btnExport">导出</button>
+                <button class="a-btn accent" data-addsrc>＋ 添加来源</button>
+              </div>
+            </div>
+            <p class="a-sub">
+              你自己维护的那份小数据库：一条 = 一个软件 → 去哪查新版。改完存回 <code>sources.json</code>（在 <code>D:\催更\</code>），下次检查直接读。
+            </p>
+
+            <div class="src-head"><span>软件</span><span>来源（类型 · 地址）</span><span>状态</span><span>上次结果</span><span></span></div>
+
+            <div id="srcrows"></div>
+
+            <details class="srcjson">
+              <summary>看原始 sources.json</summary>
+              <pre id="srcJson"></pre>
+            </details>
+          </div>
+
+          <!-- ==================== 页面：设置 ==================== -->
+          <div class="a-page" data-page="settings">
+            <div class="a-head">
+              <h3>设置</h3>
+              <div class="rt"><span>开关都存本地 settings.json</span></div>
+            </div>
+
+            <div class="setgrp">
+              <h4>检查更新</h4>
+              <div class="setrow">
+                <div><div class="sname">启动时自动检查</div><div class="sdesc">打开催更就自动查一遍；关掉就得自己点「检查更新」</div></div>
+                <div class="r"><label class="a-sw"><input type="checkbox" id="setAutoCheck" /><span class="sl"></span></label></div>
+              </div>
+              <div class="setrow">
+                <div><div class="sname">包含预发布版本</div><div class="sdesc">默认关：v0.14.2-rc.1 这类不算「有新版本」</div></div>
+                <div class="r"><label class="a-sw"><input type="checkbox" id="setPre" /><span class="sl"></span></label></div>
+              </div>
+              <div class="setrow">
+                <div><div class="sname">GitHub Token（选填）</div><div class="sdesc">不加 60 次/小时，加了 5000 次/小时 · 只存本地，只发给 api.github.com</div></div>
+                <div class="r">
+                  <input class="a-input" id="setToken" placeholder="ghp_…（留空也行）" />
+                  <button class="a-btn" id="btnSaveToken">保存</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setgrp">
+              <h4>更新行为</h4>
+              <div class="setrow">
+                <div>
+                  <div class="sname">静默升级</div>
+                  <div class="sdesc">winget 传 --silent --accept-package-agreements --accept-source-agreements</div>
+                </div>
+                <div class="r"><label class="a-sw"><input type="checkbox" id="setSilent" /><span class="sl"></span></label></div>
+              </div>
+            </div>
+
+            <div class="setgrp">
+              <h4>定时检查</h4>
+              <div class="setrow">
+                <div><div class="sname">定时检查更新</div><div class="sdesc">用 Windows 任务计划到点悄悄查一遍（不弹窗口）；错过时间会在开机后补一次</div></div>
+                <div class="r"><label class="a-sw"><input type="checkbox" id="setSchedOn" /><span class="sl"></span></label></div>
+              </div>
+              <div class="setrow" id="schedWhen">
+                <div><div class="sname">什么时候查</div><div class="sdesc" id="schedDesc">每天 / 每周 / 每月，时间自己挑</div></div>
+                <div class="r">
+                  <select class="a-sel" id="setSchedFreq">
+                    <option value="daily">每天</option>
+                    <option value="weekly">每周</option>
+                    <option value="monthly">每月</option>
+                  </select>
+                  <select class="a-sel" id="setSchedWeek" hidden>
+                    <option value="MON">周一</option>
+                    <option value="TUE">周二</option>
+                    <option value="WED">周三</option>
+                    <option value="THU">周四</option>
+                    <option value="FRI">周五</option>
+                    <option value="SAT">周六</option>
+                    <option value="SUN">周日</option>
+                  </select>
+                  <select class="a-sel" id="setSchedMonth" hidden>
+                    <option value="1">1 日</option>
+                    <option value="2">2 日</option>
+                    <option value="3">3 日</option>
+                    <option value="4">4 日</option>
+                    <option value="5">5 日</option>
+                    <option value="6">6 日</option>
+                    <option value="7">7 日</option>
+                    <option value="8">8 日</option>
+                    <option value="9">9 日</option>
+                    <option value="10">10 日</option>
+                    <option value="11">11 日</option>
+                    <option value="12">12 日</option>
+                    <option value="13">13 日</option>
+                    <option value="14">14 日</option>
+                    <option value="15">15 日</option>
+                    <option value="16">16 日</option>
+                    <option value="17">17 日</option>
+                    <option value="18">18 日</option>
+                    <option value="19">19 日</option>
+                    <option value="20">20 日</option>
+                    <option value="21">21 日</option>
+                    <option value="22">22 日</option>
+                    <option value="23">23 日</option>
+                    <option value="24">24 日</option>
+                    <option value="25">25 日</option>
+                    <option value="26">26 日</option>
+                    <option value="27">27 日</option>
+                    <option value="28">28 日</option>
+                  </select>
+                  <input class="a-sel" type="time" id="setSchedTime" value="09:00" />
+                </div>
+              </div>
+              <div class="setrow">
+                <div><div class="sname">发现新版本时弹系统通知</div><div class="sdesc">汇总一条：winget 几个可更新 + 盲区几个有新版本（同一批版本只提醒一次）</div></div>
+                <div class="r"><label class="a-sw"><input type="checkbox" id="setNotify" /><span class="sl"></span></label></div>
+              </div>
+            </div>
+
+            <div class="setgrp">
+              <h4>数据</h4>
+              <div class="setrow">
+                <div><div class="sname">数据目录</div><div class="sdesc">D:\催更\ · sources.json / settings.json / ignore.json / downloads\</div></div>
+                <div class="r">
+                  <button class="a-btn" id="btnOpenData">打开目录</button>
+                  <button class="a-btn" id="btnBackup">备份 sources.json</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setgrp">
+              <h4>已忽略的更新</h4>
+              <div id="ignoredList"></div>
+            </div>
+
+            <div class="setgrp">
+              <h4>关于</h4>
+              <div class="setrow">
+                <div class="about">
+                  <b>催更 v0.3.0</b>　Nudge · 给 winget 补漏的更新面板 · MIT
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <!-- 底部下载任务条 -->
+      <div class="dl-bar" id="dlBar" aria-hidden="true">
+        <div class="dl-top">
+          <span class="dl-name" id="dlName"></span>
+          <span class="dl-stats" id="dlStats"></span>
+        </div>
+        <div class="dl-progress"><i id="dlFill"></i></div>
+        <button class="a-btn" id="dlCancel">取消</button>
+      </div>
+
+      <!-- 来源抽屉 -->
+      <aside class="a-drawer" id="drawer" aria-hidden="true">
+        <div class="dhead"><b id="dTitle">来源详情</b><button class="dclose" id="dClose">✕</button></div>
+        <div class="dbody" id="dBody"></div>
+      </aside>
+
+      <div class="a-toast" id="toast"></div>
+    </div>
+
+    <!-- 补来源弹窗 -->
+    <div class="a-modal" id="modal">
+      <div class="mcard">
+        <div class="mhead"><b>给盲区补一个来源</b><button class="dclose" id="modalClose">✕</button></div>
+        <p class="mhint">选一种方式，填一行就存进 sources.json（下次检查直接读）：</p>
+        <div class="mopts">
+          <label class="mopt"><input type="radio" name="stype" checked /><div><b>GitHub 仓库</b><span>owner/repo，例如 woshixiaoshuai2333/qq-digest</span></div></label>
+          <label class="mopt"><input type="radio" name="stype" /><div><b>Electron 更新清单</b><span>自动读安装目录的 resources\app-update.yml</span></div></label>
+          <label class="mopt"><input type="radio" name="stype" /><div><b>官网 / 其他</b><span>先放一个链接，点开自己看</span></div></label>
+          <label class="mopt"><input type="radio" name="stype" /><div><b>普通网页 / 下载直链</b><span>自动从页面里读版本号，读不准就填个正则</span></div></label>
+          <label class="mopt"><input type="radio" name="stype" /><div><b>安装包直链（读版本号）</b><span>下载安装程序，读它文件属性里的「产品版本」当最新版（适合驱动）</span></div></label>
+        </div>
+        <div class="minput"><input id="mName" placeholder="软件名（写进 sources.json 的键）" /></div>
+        <div class="minput"><input id="mInput" placeholder="owner/repo" /></div>
+        <div class="minput" id="mPatternWrap" hidden><input id="mPattern" placeholder="可选：版本号正则，第 1 个括号 = 版本号" /></div>
+        <div class="mfoot">
+          <button class="a-btn" id="modalCancel">取消</button>
+          <button class="a-btn accent" id="mSave">存进 sources.json</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 教程弹窗：怎么把软件交给 winget 管 -->
+    <div class="a-modal" id="guideModal">
+      <div class="mcard mguide">
+        <div class="mhead"><b>怎么把软件「交给 winget 管」</b><button class="dclose" id="guideClose">✕</button></div>
+        <p class="mhint">盲区里标着「建议转 winget」的软件——winget 仓库里有它的包，但你是从官网下的，winget 不认。转过去只要 4 步：</p>
+        <ol class="gsteps">
+          <li><b>打开终端</b><span>按 Win 键，搜「终端」或「PowerShell」打开一个。不用管理员，winget 要提权时会自己弹 UAC（点「是」）。</span></li>
+          <li><b>卸掉现在这份（官网版）</b>
+            <code>winget uninstall &lt;软件ID&gt;</code>
+            <span>例：<code>winget uninstall PixPin.PixPin</code>。不想用命令，去「设置 → 应用」里手动卸也一样。</span></li>
+          <li><b>用 winget 装回来</b>
+            <code>winget install --id &lt;软件ID&gt; -e --accept-package-agreements --accept-source-agreements</code>
+            <span>例：<code>winget install --id PixPin.PixPin -e --accept-package-agreements --accept-source-agreements</code></span></li>
+          <li><b>回催更点「检查更新」</b><span>它就从盲区消失，变成「winget 可更新」里的一员，以后一键升级。</span></li>
+        </ol>
+        <p class="mhint">软件 ID 就写在盲区那条的右侧（比如 <code>PixPin.PixPin</code>）。不想转？点那行的「忽略」就行。</p>
+        <div class="mfoot"><button class="a-btn accent" id="guideOk">知道了</button></div>
+      </div>
+    </div>
+  </body>
+</html>
