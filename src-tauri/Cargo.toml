@@ -1,6 +1,6 @@
 [package]
 name = "nudge"
-version = "0.3.1"
+version = "0.3.2"
 description = "催更 · Nudge —— winget 漏掉的，我来催"
 authors = ["woshixiaoshuai2333"]
 edition = "2024"

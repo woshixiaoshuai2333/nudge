@@ -246,7 +246,8 @@ function renderWinget() {
 }
 
 /* ---------- 升级：真跑 `winget upgrade --silent` ---------- */
-type UpgradeOutcome = { id: string; ok: boolean; code: number; output: string };
+type UpgradeOutcome = { id: string; ok: boolean; code: number; output: string; verified?: boolean };
+type UpgradeResult = "ok" | "verified" | "fail";
 
 function lastLine(s: string): string {
   const lines = s
@@ -285,7 +286,7 @@ function explainUpgradeError(code: number, output: string): string {
   return code ? `${last}（${wingetCodeHex(code)}）` : last;
 }
 
-async function upgradeOne(r: WRow): Promise<boolean> {
+async function upgradeOne(r: WRow): Promise<UpgradeResult> {
   r.el.classList.add("busy");
   r.ck.disabled = true;
   r.btn.disabled = true;
@@ -305,7 +306,7 @@ async function upgradeOne(r: WRow): Promise<boolean> {
     r.ck.disabled = true;
     r.btn.disabled = true;
     r.btn.textContent = "✓ 已升级";
-    return true;
+    return out.verified ? "verified" : "ok";
   }
 
   r.el.classList.remove("busy");
@@ -314,20 +315,24 @@ async function upgradeOne(r: WRow): Promise<boolean> {
   r.btn.textContent = "重试";
   console.warn(`[winget] ${r.id} 升级失败`, out.code, out.output);
   toast(`✗ ${r.name} 升级失败：${explainUpgradeError(out.code, out.output)}`);
-  return false;
+  return "fail";
 }
 
 async function upgradeOneAndRefresh(r: WRow) {
   if (upgrading) return;
   upgrading = true;
-  let ok = false;
+  let res: UpgradeResult = "fail";
   try {
-    ok = await upgradeOne(r);
+    res = await upgradeOne(r);
   } finally {
     upgrading = false;
   }
-  if (ok) {
-    toast(`✓ ${r.name} 升级完成`);
+  if (res !== "fail") {
+    toast(
+      res === "verified"
+        ? `✓ ${r.name} 升级完成（winget 报了错，但复检确认新版已经装上了）`
+        : `✓ ${r.name} 升级完成`
+    );
     await new Promise((res) => setTimeout(res, 800));
     await refresh();
   }
@@ -347,7 +352,7 @@ async function upgradeSelected() {
   for (let i = 0; i < sel.length; i++) {
     btn.textContent = `升级中 ${i + 1}/${sel.length}`;
     const ok = await upgradeOne(sel[i]);
-    if (ok) okN++;
+    if (ok !== "fail") okN++;
     else failN++;
   }
 

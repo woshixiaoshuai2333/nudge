@@ -631,6 +631,7 @@ async fn upgrade(id: String) -> winget::UpgradeOutcome {
             ok: false,
             code: -1,
             output: format!("升级线程出错：{e}"),
+            verified: false,
         })
 }
 

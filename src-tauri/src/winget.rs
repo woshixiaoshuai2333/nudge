@@ -195,6 +195,8 @@ pub struct UpgradeOutcome {
     pub ok: bool,
     pub code: i32,
     pub output: String,
+    /// winget 报了错，但失败后复检发现新版其实已经装上了（按成功算）
+    pub verified: bool,
 }
 
 /// 真·升级一个 winget 包。`silent` 来自设置页「静默升级」（默认开）。阻塞调用，放 blocking 线程里跑。
@@ -213,7 +215,7 @@ pub fn upgrade(id: &str, silent: bool) -> UpgradeOutcome {
         .creation_flags(CREATE_NO_WINDOW)
         .output();
 
-    match res {
+    let outcome = match res {
         Ok(o) => {
             let code = o.status.code().unwrap_or(-1);
             let mut text = String::from_utf8_lossy(&o.stdout).to_string();
@@ -227,6 +229,7 @@ pub fn upgrade(id: &str, silent: bool) -> UpgradeOutcome {
                 ok: code == 0,
                 code,
                 output: clean_ansi(&text).trim().to_string(),
+                verified: false,
             }
         }
         Err(e) => UpgradeOutcome {
@@ -234,8 +237,28 @@ pub fn upgrade(id: &str, silent: bool) -> UpgradeOutcome {
             ok: false,
             code: -1,
             output: format!("无法运行 winget：{e}"),
+            verified: false,
         },
+    };
+
+    if outcome.ok || outcome.code == -1 {
+        return outcome;
     }
+
+    // winget 有时「安装器报错了，但其实新版已经装上」——比如 Windows App Runtime 的安装器被占用
+    // 报 0x80073D02，winget 记成失败，可新版本已经落地。失败后再看一眼 winget list：
+    // 这个包要是已经没有可更新的版本了，就按成功算（verified = true）。
+    if let Ok(rows) = list() {
+        let mine: Vec<&WingetRow> = rows.iter().filter(|r| r.id == id).collect();
+        if !mine.is_empty() && mine.iter().all(|r| r.available.is_empty()) {
+            return UpgradeOutcome {
+                ok: true,
+                verified: true,
+                ..outcome
+            };
+        }
+    }
+    outcome
 }
 
 #[cfg(test)]
